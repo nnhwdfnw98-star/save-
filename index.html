@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>夢想理財寶 Pro</title>
+    <style>
+        :root { 
+            --pink: #FFF0F5; --yellow: #FFF9E5; --purple: #E6E6FA; 
+            --text: #7D6E66; --accent: #FFB7B2; --btn-purple: #D1C4E9; 
+            --white: #FFFFFF; --green: #55EF94; --red: #FF7675;
+        }
+        body { font-family: -apple-system, sans-serif; background: var(--pink); color: var(--text); padding: 15px; margin: 0; -webkit-tap-highlight-color: transparent; }
+        .container { max-width: 500px; margin: auto; padding-bottom: 80px; }
+        .card { background: var(--white); padding: 20px; border-radius: 30px; box-shadow: 0 10px 25px rgba(0,0,0,0.04); margin-bottom: 20px; border: 2px solid var(--yellow); }
+        h1 { color: var(--accent); text-align: center; font-weight: 900; margin: 10px 0; }
+        
+        /* 儲蓄進度條 */
+        .progress-container { background: #eee; border-radius: 10px; height: 12px; margin: 10px 0; overflow: hidden; }
+        .progress-bar { background: var(--accent); height: 100%; transition: width 0.5s ease; }
+        .goal-hint { font-size: 0.75em; background: var(--yellow); padding: 10px; border-radius: 12px; border-left: 5px solid var(--accent); line-height: 1.5; }
+
+        /* 試算面板 */
+        .calc-panel { background: var(--white); border-radius: 25px; padding: 18px; margin-bottom: 20px; border: 2px dashed var(--accent); }
+        .calc-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.95em; font-weight: bold; }
+        .calc-main { font-size: 1.15em; border-top: 1px solid #eee; padding-top: 10px; margin-top: 8px; color: var(--accent); font-weight: 900; }
+
+        /* 按鈕與卡片 */
+        .nav-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .nav-btn { background: var(--white); padding: 18px; border-radius: 20px; font-weight: bold; border: 2px solid var(--purple); text-align: center; cursor: pointer; box-shadow: 0 5px 0px var(--purple); }
+        .nav-btn:active { transform: translateY(4px); box-shadow: 0 1px 0px var(--purple); }
+        .full-btn { grid-column: span 2; background: var(--btn-purple) !important; color: white !important; border: none !important; box-shadow: 0 5px 0px #B39DDB !important; }
+
+        .asset-card { background: var(--yellow); border-radius: 20px; padding: 15px; margin-bottom: 15px; border-left: 6px solid var(--purple); cursor: pointer; }
+        
+        .page { display: none; }
+        .active { display: block; }
+        .item-row { display: flex; gap: 8px; margin-bottom: 10px; align-items: center; }
+        .item-name { flex: 2; background: var(--yellow); border: none; padding: 12px; border-radius: 12px; }
+        .item-val { flex: 1.5; background: var(--white); border: 1px solid var(--purple); padding: 12px; border-radius: 12px; text-align: right; }
+        
+        .tax-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .input-group { background: var(--white); padding: 8px; border-radius: 12px; border: 1px solid var(--purple); }
+        .input-group label { font-size: 0.65em; font-weight: 900; display: block; margin-bottom: 4px; }
+        .detail-input { border: 1px solid #EEE; width: 100%; padding: 6px; font-size: 14px; border-radius: 6px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div id="page-home" class="page active">
+        <h1>🌸 夢想理財寶</h1>
+        <div class="card" style="background: var(--yellow); text-align:center;">
+            <input type="month" id="shared-date" onchange="initApp()" style="border:none; background:var(--white); padding:10px 20px; border-radius:15px; font-weight:bold; color:var(--accent); font-size: 1.1em; outline:none;">
+        </div>
+
+        <div class="card" onclick="openSavingsGoal()">
+            <div style="font-weight:900; color:var(--accent); font-size:0.9em;">🎯 夢想儲蓄進度 (點此設定目標)</div>
+            <div class="progress-container"><div id="progress-bar" class="progress-bar" style="width: 0%"></div></div>
+            <div id="prediction-hint" class="goal-hint">載入中...</div>
+        </div>
+
+        <div class="card">
+            <div style="font-weight:900; color:var(--text); margin-bottom:15px; font-size:0.85em;">📊 股利憑單與資產 (點擊可快速編輯)</div>
+            <div id="stock-section"></div>
+            <div id="deposit-section"></div>
+        </div>
+
+        <div class="nav-grid">
+            <div class="nav-btn" onclick="openEditor('budget')">預算規劃 ✍️</div>
+            <div class="nav-btn" onclick="openEditor('actual')">實際支出 💸</div>
+            <div class="nav-btn full-btn" onclick="openSummary()">🏆 年度成果發表會</div>
+        </div>
+    </div>
+
+    <div id="page-editor" class="page">
+        <div onclick="goHome()" style="display:inline-block; background:var(--purple); color:var(--text); padding:10px 20px; border-radius:15px; margin-bottom:15px; font-weight:bold; cursor:pointer;">🏠 返回</div>
+        
+        <div class="calc-panel">
+            <div class="calc-row"><span>總收入</span><span id="stat-income">$0</span></div>
+            <div class="calc-row" style="color:#a29bfe;"><span>- 強迫儲蓄小計</span><span id="stat-save">$0</span></div>
+            <div class="calc-row" style="color:#fab1a0;"><span>- 固定支出小計</span><span id="stat-fixed">$0</span></div>
+            <div class="calc-main"><span>💰 本月可動支金額：</span><span id="stat-allowance">$0</span></div>
+            <div class="calc-row" style="margin-top:10px; font-size:0.85em;"><span>已分配變動支出：</span><span id="stat-var">$0</span></div>
+            <div class="calc-row"><span>分配後剩餘：</span><b id="stat-remain" style="font-size:1.2em;">$0</b></div>
+        </div>
+
+        <div class="card" style="background: var(--yellow);">
+            <div class="item-row"><b>💰 總收入</b><input type="text" class="item-val" id="income-input" value="0" oninput="calculateAll()"></div>
+            <div id="editor-lists"></div>
+            <div class="nav-btn full-btn" onclick="saveData()" style="margin-top:20px;">儲存成果 ✨</div>
+        </div>
+    </div>
+
+    <div id="savings-modal" class="page" style="position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(255,240,245,0.95); z-index:1000; padding:30px;">
+        <h2>🎯 設定夢想目標</h2>
+        <div class="card">
+            <label>目標總金額：</label>
+            <input type="text" id="goal-amount" class="item-val" style="width:100%; margin:10px 0 20px;" onblur="formatCurrency(this)">
+            <label>初始已存金額：</label>
+            <input type="text" id="init-amount" class="item-val" style="width:100%; margin:10px 0 20px;" onblur="formatCurrency(this)">
+            <button class="nav-btn full-btn" onclick="saveGoal()">確認儲存</button>
+            <p onclick="document.getElementById('savings-modal').style.display='none'" style="text-align:center; margin-top:20px; color:#888;">取消</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentMode = 'budget';
+    const TAX_DATA = { std: 131000, exe: 97000, sal: 218000, divRate: 0.085, divMax: 80000 };
+
+    window.onload = () => {
+        const now = new Date();
+        document.getElementById('shared-date').value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+        initApp();
+    };
+
+    function goHome() {
+        document.getElementById('page-editor').style.display = 'none';
+        document.getElementById('page-home').style.display = 'block';
+        initApp();
+    }
+
+    function initApp() {
+        const dateVal = document.getElementById('shared-date').value;
+        const [year, month] = dateVal.split('-');
+        
+        // 渲染首頁資產
+        const stockSec = document.getElementById('stock-section');
+        const depSec = document.getElementById('deposit-section');
+        stockSec.innerHTML = ''; depSec.innerHTML = '';
+        
+        const actualData = JSON.parse(localStorage.getItem(`page_actual_${dateVal}`)) || { savings: [] };
+        actualData.savings.forEach(i => {
+            const v = parseNum(i.val);
+            const key = `stock_ext_${year}_${i.name}`;
+            const ext = JSON.parse(localStorage.getItem(key)) || { div54c: '', divFree: '' };
+            const isBank = i.name.includes('存') || i.name.includes('銀行');
+            
+            const html = `
+                <div class="asset-card" style="${isBank?'border-left-color:var(--btn-purple);':''}" onclick="openEditor('actual')">
+                    <div style="display:flex; justify-content:space-between;"><b>${i.name} ➔</b> <span>$${v.toLocaleString()}</span></div>
+                    ${!isBank ? `
+                    <div class="tax-grid" onclick="event.stopPropagation()">
+                        <div class="input-group"><label>54C (應稅)</label><input class="detail-input" value="${ext.div54c}" onblur="saveExt('${key}','div54c',this.value);initApp();"></div>
+                        <div class="input-group"><label>免稅項目</label><input class="detail-input" value="${ext.divFree}" onblur="saveExt('${key}','divFree',this.value);initApp();"></div>
+                    </div>` : ''}
+                </div>`;
+            isBank ? depSec.innerHTML += html : stockSec.innerHTML += html;
+        });
+
+        updateProgress();
+    }
+
+    function openEditor(mode) {
+        currentMode = mode;
+        const dateStr = document.getElementById('shared-date').value;
+        let data = JSON.parse(localStorage.getItem(`page_${mode}_${dateStr}`));
+
+        // 自動帶入上個月功能
+        if (!data) {
+            const [y, m] = dateStr.split('-');
+            const prev = m === '01' ? `${y-1}-12` : `${y}-${String(m-1).padStart(2, '0')}`;
+            const prevData = JSON.parse(localStorage.getItem(`page_${mode}_${prev}`));
+            data = prevData ? JSON.parse(JSON.stringify(prevData)) : { income: '0', savings: [], fixed: [], variable: [] };
+            if(prevData) alert(`✨ 已自動帶入 ${prev} 的歷史清單！`);
+        }
+
+        document.getElementById('income-input').value = data.income;
+        let html = '';
+        const types = { savings: '🔒 強迫儲蓄', fixed: '📌 固定支出', variable: '📉 變動支出' };
+        Object.entries(types).forEach(([key, title]) => {
+            html += `<div style="margin-top:20px; font-weight:bold; border-bottom:2px solid var(--purple);">${title} <div onclick="addRow('${key}')" style="float:right; background:var(--accent); color:white; border-radius:50%; width:22px; height:22px; text-align:center; cursor:pointer;">+</div></div><div id="list-${key}">`;
+            (data[key] || []).forEach(i => html += createRowHtml(i.name, i.val));
+            html += `</div>`;
+        });
+        document.getElementById('editor-lists').innerHTML = html;
+        document.getElementById('page-home').style.display = 'none';
+        document.getElementById('page-editor').style.display = 'block';
+        calculateAll();
+    }
+
+    function calculateAll() {
+        const income = parseNum(document.getElementById('income-input').value);
+        const getSum = (id) => Array.from(document.querySelectorAll(`#list-${id} .item-val`)).reduce((s, i) => s + parseNum(i.value), 0);
+        const s = getSum('savings'), f = getSum('fixed'), v = getSum('variable');
+        const allowance = income - s - f;
+        const remain = allowance - v;
+
+        document.getElementById('stat-income').innerText = '$' + income.toLocaleString();
+        document.getElementById('stat-save').innerText = '$' + s.toLocaleString();
+        document.getElementById('stat-fixed').innerText = '$' + f.toLocaleString();
+        document.getElementById('stat-allowance').innerText = '$' + allowance.toLocaleString();
+        document.getElementById('stat-var').innerText = '$' + v.toLocaleString();
+        document.getElementById('stat-remain').innerText = '$' + remain.toLocaleString();
+        document.getElementById('stat-remain').style.color = remain < 0 ? 'var(--red)' : 'var(--green)';
+    }
+
+    function createRowHtml(n='', v='0') {
+        return `<div class="item-row"><input type="text" class="item-name" value="${n}" placeholder="名稱"><input type="text" class="item-val" value="${v}" oninput="calculateAll()" onblur="formatCurrency(this)"><div onclick="this.parentElement.remove();calculateAll();" style="color:var(--accent); cursor:pointer;">✕</div></div>`;
+    }
+
+    function addRow(type) {
+        const div = document.createElement('div'); div.innerHTML = createRowHtml();
+        document.getElementById(`list-${type}`).appendChild(div.firstChild);
+    }
+
+    function saveData() {
+        const date = document.getElementById('shared-date').value;
+        const getItems = (type) => Array.from(document.querySelectorAll(`#list-${type} .item-row`)).map(r => ({ name: r.querySelectorAll('input')[0].value, val: r.querySelectorAll('input')[1].value }));
+        localStorage.setItem(`page_${currentMode}_${date}`, JSON.stringify({ income: document.getElementById('income-input').value, savings: getItems('savings'), fixed: getItems('fixed'), variable: getItems('variable') }));
+        goHome();
+    }
+
+    // --- 儲蓄進度邏輯 ---
+    function openSavingsGoal() { document.getElementById('savings-modal').style.display = 'block'; }
+    function saveGoal() {
+        localStorage.setItem('goal_config', JSON.stringify({ target: document.getElementById('goal-amount').value, init: document.getElementById('init-amount').value }));
+        document.getElementById('savings-modal').style.display = 'none';
+        initApp();
+    }
+
+    function updateProgress() {
+        const config = JSON.parse(localStorage.getItem('goal_config')) || { target: '0', init: '0' };
+        const target = parseNum(config.target);
+        let totalActual = parseNum(config.init);
+        let history = [];
+
+        // 遍歷所有歷史資料計算總和與平均
+        for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (key.startsWith('page_actual_')) {
+                const monthSum = (JSON.parse(localStorage.getItem(key)).savings || []).reduce((s, i) => s + parseNum(i.val), 0);
+                totalActual += monthSum;
+                if(monthSum > 0) history.push(monthSum);
+            }
+        }
+
+        const percent = target > 0 ? Math.min(100, (totalActual / target) * 100) : 0;
+        document.getElementById('progress-bar').style.width = percent + '%';
+        
+        const avg = history.length > 0 ? (history.reduce((a,b)=>a+b,0)/history.length) : 0;
+        const remain = target - totalActual;
+        let hint = `目前累計：$${totalActual.toLocaleString()} / 目標：$${target.toLocaleString()}`;
+        if (remain > 0 && avg > 0) {
+            const m = Math.ceil(remain / avg);
+            hint += `<br>💡 依平均月存 $${Math.round(avg).toLocaleString()}，預計還需 **${Math.floor(m/12)}年${m%12}個月** 達成！`;
+        }
+        document.getElementById('prediction-hint').innerHTML = hint;
+    }
+
+    function parseNum(s) { return parseFloat(String(s).replace(/,/g,'')) || 0; }
+    function formatCurrency(i) { let v = i.value.replace(/,/g,''); if(!isNaN(v) && v!=="") i.value = Number(v).toLocaleString(); }
+    function saveExt(k, f, v) { let d = JSON.parse(localStorage.getItem(k)) || {}; d[f] = v; localStorage.setItem(k, JSON.stringify(d)); }
+    function openSummary() { alert("年度成果計算中... 請確認各月『實際支出』皆已填寫完整。"); }
+</script>
+</body>
+</html>
